@@ -140,6 +140,35 @@
   .card-action-btn.open-agent:hover { background: #fdf4ff; }
   .empty-col { text-align: center; padding: 24px 16px; color: #9ca3af; font-size: 12px; }
 
+  /* INBOX CLASSIFICATION BREAKDOWN */
+  .inbox-class-row { margin-bottom: 10px; }
+  .inbox-class-label { font-size: 11px; color: #374151; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .inbox-class-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #f3f4f6; }
+  .inbox-class-seg { height: 100%; }
+
+  /* INBOX FILTER */
+  .desk-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .inbox-filter { display: flex; align-items: center; gap: 8px; background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 6px 12px; font-size: 13px; color: #374151; cursor: pointer; outline: none; }
+  .view-toggle { display: flex; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; background: white; }
+  .view-toggle-btn { padding: 6px 14px; font-size: 12px; font-weight: 600; color: #6b7280; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+  .view-toggle-btn.active { background: #1e3a5f; color: white; }
+  .filter-label { font-size: 12px; color: #6b7280; }
+
+  /* BULK SELECT */
+  .card-checkbox { width: 16px; height: 16px; cursor: pointer; accent-color: #1d4ed8; flex-shrink: 0; }
+  .card.selected { border-color: #3b82f6; box-shadow: 0 0 0 2px #bfdbfe; }
+  .bulk-bar { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1e3a5f; color: white; border-radius: 12px; padding: 12px 20px; display: flex; align-items: center; gap: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: 200; white-space: nowrap; }
+  .bulk-bar.hidden { display: none; }
+  .bulk-count { font-size: 13px; font-weight: 700; }
+  .bulk-btn { font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 7px; border: none; cursor: pointer; }
+  .bulk-btn.assign { background: #3b82f6; color: white; }
+  .bulk-btn.assign:hover { background: #2563eb; }
+  .bulk-btn.resolve { background: #22c55e; color: white; }
+  .bulk-btn.resolve:hover { background: #16a34a; }
+  .bulk-btn.clear { background: rgba(255,255,255,0.15); color: white; }
+  .bulk-btn.clear:hover { background: rgba(255,255,255,0.25); }
+  .select-all-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; font-size: 12px; color: #6b7280; cursor: pointer; }
+
   /* ── AGENT TAB ── */
   .agent-layout { display: grid; grid-template-columns: 260px 1fr 300px; height: calc(100vh - 60px); overflow: hidden; }
   .agent-queue { border-right: 1px solid #e5e7eb; background: white; overflow-y: auto; }
@@ -278,6 +307,10 @@
         <div class="panel-sub">How today's volume breaks down</div>
         <div class="class-bar" id="classBar"></div>
         <div class="class-legend" id="classLegend"></div>
+        <div style="margin-top:16px;border-top:1px solid #f3f4f6;padding-top:14px;">
+          <div style="font-size:11px;font-weight:700;color:#9ca3af;letter-spacing:0.6px;text-transform:uppercase;margin-bottom:10px;">By Inbox</div>
+          <div id="classInboxBreakdown"></div>
+        </div>
       </div>
     </div>
     <div class="panel" style="overflow:hidden;">
@@ -312,6 +345,22 @@
     </div>
   </div>
   <div class="stats-bar" id="statsBar"></div>
+  <div class="desk-controls">
+    <span class="filter-label">Filter by inbox:</span>
+    <select class="inbox-filter" id="inboxFilter" onchange="renderDesk()">
+      <option value="">All Inboxes</option>
+    </select>
+    <div class="view-toggle">
+      <button class="view-toggle-btn active" id="viewByTeam" onclick="setDeskView('team')">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        By Team
+      </button>
+      <button class="view-toggle-btn" id="viewByInbox" onclick="setDeskView('inbox')">
+        <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+        By Inbox
+      </button>
+    </div>
+  </div>
   <div class="board" id="board"></div>
 </div>
 
@@ -426,6 +475,14 @@
       <button class="btn-save" onclick="saveEmail()">Add to Queue</button>
     </div>
   </div>
+</div>
+
+<!-- BULK ACTION BAR -->
+<div class="bulk-bar hidden" id="bulkBar">
+  <div class="bulk-count" id="bulkCount">0 selected</div>
+  <button class="bulk-btn assign" onclick="bulkAssign()">Assign All →</button>
+  <button class="bulk-btn resolve" onclick="bulkResolve()">✓ Resolve All</button>
+  <button class="bulk-btn clear" onclick="clearSelection()">✕ Clear</button>
 </div>
 
 <!-- ASSIGN MODAL -->
@@ -559,6 +616,20 @@ function renderDashboard() {
   document.getElementById('classLegend').innerHTML = Object.entries(cats).filter(([,v])=>v>0).map(([k,v])=>
     `<div class="class-item"><div class="class-dot" style="background:${catColors[k]}"></div>${catLabels[k]} (${v})</div>`).join('');
 
+  // Inbox breakdown by classification — numeric
+  const inboxes = [...new Set(state.emails.filter(e=>!e.resolved).map(e=>e.inbox))].sort();
+  document.getElementById('classInboxBreakdown').innerHTML = inboxes.map(inbox => {
+    const inboxEmails = state.emails.filter(e=>!e.resolved && e.inbox===inbox);
+    const inboxCats = {priority:0,new:0,followup:0,action:0,fyi:0,other:0};
+    inboxEmails.forEach(e=>{ inboxCats[e.category]=(inboxCats[e.category]||0)+1; });
+    const pills = Object.entries(inboxCats).filter(([,v])=>v>0).map(([k,v])=>
+      `<span style="font-size:11px;background:#f3f4f6;border:1px solid #e5e7eb;border-radius:5px;padding:2px 7px;color:#374151;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:2px;background:${catColors[k]};flex-shrink:0;display:inline-block;"></span><strong>${v}</strong> ${catLabels[k]}</span>`).join('');
+    return `<div style="margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:600;color:#111827;margin-bottom:5px;">${escHtml(inbox)} <span style="font-weight:400;color:#9ca3af;">(${inboxEmails.length} total)</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;">${pills}</div>
+    </div>`;
+  }).join('');
+
   // Work queue
   const queued = [...state.emails.filter(e=>!e.resolved)].sort((a,b)=>{
     const sp = {'red':0,'orange':1,'green':2};
@@ -585,31 +656,97 @@ function renderDashboard() {
 }
 
 // ─── TEAM DESK ───────────────────────────────────────────────────────
+let deskView = 'team'; // 'team' or 'inbox'
+
+function setDeskView(v) {
+  deskView = v;
+  document.getElementById('viewByTeam').classList.toggle('active', v==='team');
+  document.getElementById('viewByInbox').classList.toggle('active', v==='inbox');
+  renderDesk();
+}
+
+function updateInboxFilter() {
+  const sel = document.getElementById('inboxFilter');
+  if (!sel) return;
+  const current = sel.value;
+  const inboxes = [...new Set(state.emails.filter(e=>!e.resolved).map(e=>e.inbox))].sort();
+  sel.innerHTML = '<option value="">All Inboxes</option>' +
+    inboxes.map(i=>`<option value="${escHtml(i)}" ${i===current?'selected':''}>${escHtml(i)}</option>`).join('');
+}
+
 function renderDesk() {
   renderStats();
+  updateInboxFilter();
   const board = document.getElementById('board');
   const q = document.getElementById('searchInput').value.toLowerCase();
+  const inboxFilter = document.getElementById('inboxFilter')?.value || '';
   board.innerHTML = '';
-  state.team.forEach(member=>{
-    const emails = state.emails.filter(e=>!e.resolved&&e.assignee===member.id&&
-      (!q||e.subject.toLowerCase().includes(q)||e.sender.toLowerCase().includes(q)));
-    const atRisk = emails.filter(e=>getSLAStatus(e)!=='green').length;
-    const isUnassigned = member.type==='unassigned';
-    const col = document.createElement('div');
-    col.className = 'column '+(isUnassigned?'unassigned':'assigned');
-    const riskBadge = atRisk>0?`<div class="at-risk-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>${atRisk} at risk</div>`:'';
-    col.innerHTML = `
-      <div class="col-header">
-        <div><div class="col-title">${escHtml(member.name)}</div><div class="col-sub">${escHtml(member.sub)}</div></div>
-        <div class="col-meta"><div class="count-badge">${emails.length}</div>${riskBadge}</div>
-      </div>
-      <div class="col-body" id="colb-${member.id}">
-        ${emails.length===0?'<div class="empty-col">No emails</div>':''}
-      </div>`;
-    board.appendChild(col);
-    const body = col.querySelector(`#colb-${member.id}`);
-    emails.forEach(email=>body.appendChild(makeCard(email,isUnassigned)));
-  });
+
+  if (deskView === 'inbox') {
+    // For each inbox: show an Unassigned column then an All Emails column side by side
+    const inboxes = [...new Set(state.emails.filter(e=>!e.resolved).map(e=>e.inbox))].sort();
+    inboxes.forEach(inbox => {
+      if (inboxFilter && inbox !== inboxFilter) return;
+      const safeId = inbox.replace(/[^a-z0-9]/gi,'_');
+
+      // Unassigned sub-column for this inbox
+      const uEmails = state.emails.filter(e=>!e.resolved && e.inbox===inbox && e.assignee==='unassigned' &&
+        (!q||e.subject.toLowerCase().includes(q)||e.sender.toLowerCase().includes(q)));
+      const uRisk = uEmails.filter(e=>getSLAStatus(e)!=='green').length;
+      const uCol = document.createElement('div');
+      uCol.className = 'column unassigned';
+      const uRiskBadge = uRisk>0?`<div class="at-risk-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>${uRisk} at risk</div>`:'';
+      uCol.innerHTML = `
+        <div class="col-header">
+          <div><div class="col-title" style="font-size:11px;">Unassigned</div><div class="col-sub" style="font-size:10px;">${escHtml(inbox)}</div></div>
+          <div class="col-meta"><div class="count-badge">${uEmails.length}</div>${uRiskBadge}</div>
+        </div>
+        <div class="col-body" id="colb-u-${safeId}">${uEmails.length===0?'<div class="empty-col">No emails</div>':''}</div>`;
+      board.appendChild(uCol);
+      const uBody = uCol.querySelector(`#colb-u-${safeId}`);
+      uEmails.forEach(email=>uBody.appendChild(makeCard(email, true)));
+
+      // Assigned emails for this inbox
+      const emails = state.emails.filter(e=>!e.resolved && e.inbox===inbox && e.assignee!=='unassigned' &&
+        (!q||e.subject.toLowerCase().includes(q)||e.sender.toLowerCase().includes(q)));
+      const atRisk = emails.filter(e=>getSLAStatus(e)!=='green').length;
+      const col = document.createElement('div');
+      col.className = 'column assigned';
+      const riskBadge = atRisk>0?`<div class="at-risk-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>${atRisk} at risk</div>`:'';
+      col.innerHTML = `
+        <div class="col-header">
+          <div><div class="col-title" style="font-size:11px;">Assigned</div><div class="col-sub" style="font-size:10px;">${escHtml(inbox)}</div></div>
+          <div class="col-meta"><div class="count-badge">${emails.length}</div>${riskBadge}</div>
+        </div>
+        <div class="col-body" id="colb-a-${safeId}">${emails.length===0?'<div class="empty-col">No emails</div>':''}</div>`;
+      board.appendChild(col);
+      const body = col.querySelector(`#colb-a-${safeId}`);
+      emails.forEach(email=>body.appendChild(makeCard(email, false)));
+    });
+  } else {
+    // Group by team member (original view)
+    state.team.forEach(member=>{
+      const emails = state.emails.filter(e=>!e.resolved&&e.assignee===member.id&&
+        (!inboxFilter||e.inbox===inboxFilter) &&
+        (!q||e.subject.toLowerCase().includes(q)||e.sender.toLowerCase().includes(q)));
+      const atRisk = emails.filter(e=>getSLAStatus(e)!=='green').length;
+      const isUnassigned = member.type==='unassigned';
+      const col = document.createElement('div');
+      col.className = 'column '+(isUnassigned?'unassigned':'assigned');
+      const riskBadge = atRisk>0?`<div class="at-risk-badge"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>${atRisk} at risk</div>`:'';
+      col.innerHTML = `
+        <div class="col-header">
+          <div><div class="col-title">${escHtml(member.name)}</div><div class="col-sub">${escHtml(member.sub)}</div></div>
+          <div class="col-meta"><div class="count-badge">${emails.length}</div>${riskBadge}</div>
+        </div>
+        <div class="col-body" id="colb-${member.id}">
+          ${emails.length===0?'<div class="empty-col">No emails</div>':''}
+        </div>`;
+      board.appendChild(col);
+      const body = col.querySelector(`#colb-${member.id}`);
+      emails.forEach(email=>body.appendChild(makeCard(email,isUnassigned)));
+    });
+  }
 }
 
 function renderStats() {
@@ -629,12 +766,20 @@ function makeCard(email, isUnassigned) {
   const dc = dotColor(st);
   const age = getAgeStr(email.createdAt);
   const div = document.createElement('div');
-  div.className = 'card'+(email.priority?' priority-card':'');
+  const isSelected = selectedIds.has(email.id);
+  div.className = 'card'+(email.priority?' priority-card':'')+(isSelected?' selected':'');
+  div.dataset.id = email.id;
   const assignBtn = isUnassigned
     ? `<button class="card-action-btn assign" onclick="openAssignModal('${email.id}',event)">Assign →</button>`
     : `<button class="card-action-btn assign" onclick="openAssignModal('${email.id}',event)">Reassign</button>`;
   div.innerHTML = `
-    <div class="card-top">${badgeHTML(email.category)}<div class="sla-indicator" style="color:${dc}"><div class="dot" style="background:${dc}"></div>${age}</div></div>
+    <div class="card-top">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" class="card-checkbox" ${isSelected?'checked':''} onclick="toggleSelect('${email.id}',event)">
+        ${badgeHTML(email.category)}
+      </div>
+      <div class="sla-indicator" style="color:${dc}"><div class="dot" style="background:${dc}"></div>${age}</div>
+    </div>
     <div class="card-subject">${escHtml(email.subject)}</div>
     <div class="card-meta">
       <div class="card-sender"><svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>${escHtml(email.sender.split('@')[0])}</div>
@@ -816,7 +961,15 @@ function renderAssignList() {
     const div = document.createElement('div');
     div.className = 'assign-option';
     div.innerHTML = `<div class="avatar" style="background:${m.color}">${m.initials}</div><div><div class="assign-name">${escHtml(m.name)}</div><div class="assign-sub">${escHtml(m.sub)}</div></div><div style="margin-left:auto;font-size:11px;color:#9ca3af">${cnt} active</div>`;
-    div.onclick=()=>{ const em=state.emails.find(x=>x.id===pendingAssignId); if(em){em.assignee=m.id;saveState();renderAll();} closeModal('assignModal'); };
+    div.onclick=()=>{
+      if(pendingAssignId==='__bulk__'){
+        selectedIds.forEach(id=>{const em=state.emails.find(x=>x.id===id);if(em)em.assignee=m.id;});
+        selectedIds.clear();updateBulkBar();
+      } else {
+        const em=state.emails.find(x=>x.id===pendingAssignId);if(em)em.assignee=m.id;
+      }
+      saveState();renderAll();closeModal('assignModal');
+    };
     list.appendChild(div);
   });
 }
@@ -883,6 +1036,53 @@ function saveSLASettings() {
 }
 
 // ─── NAV ─────────────────────────────────────────────────────────────
+// ─── BULK SELECT ─────────────────────────────────────────────────────
+let selectedIds = new Set();
+
+function toggleSelect(id, e) {
+  e.stopPropagation();
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
+  updateBulkBar();
+  document.querySelectorAll(`.card[data-id="${id}"]`).forEach(card => {
+    card.classList.toggle('selected', selectedIds.has(id));
+    const cb = card.querySelector('.card-checkbox');
+    if (cb) cb.checked = selectedIds.has(id);
+  });
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById('bulkBar');
+  const count = selectedIds.size;
+  if (count > 0) {
+    bar.classList.remove('hidden');
+    document.getElementById('bulkCount').textContent = count + ' selected';
+  } else {
+    bar.classList.add('hidden');
+  }
+}
+
+function clearSelection() {
+  selectedIds.clear();
+  updateBulkBar();
+  renderDesk();
+}
+
+function bulkResolve() {
+  selectedIds.forEach(id => {
+    const em = state.emails.find(x => x.id === id);
+    if (em) { em.resolved = true; em.resolvedAt = Date.now(); }
+  });
+  selectedIds.clear();
+  saveState(); updateBulkBar(); renderAll();
+}
+
+function bulkAssign() {
+  pendingAssignId = '__bulk__';
+  renderAssignList();
+  openModal('assignModal');
+}
+
 const views = ['dashboard','desk','agent','settings'];
 function setView(v) {
   views.forEach(name=>{
@@ -910,14 +1110,16 @@ function renderAll() {
 }
 
 function filterCards() { if(document.getElementById('view-desk').style.display!=='none') renderDesk(); }
+
 function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
 
-setInterval(()=>renderAll(), 60000);
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(el=>el.addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');}));
 
-// INIT — start on Team Desk
+// Init
 setView('desk');
 </script>
 </body>
 </html>
+ 
